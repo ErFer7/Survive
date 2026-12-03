@@ -6,14 +6,15 @@
 #include "config.h"
 #include "gameplay/world.h"
 #include "utils/perlin_noise.h"
+#include "utils/random.h"
 
 void init_view(View *view,
                Vector initial_position,
                VectorU size,
                VectorU parent_size,
                enum Color background_color,
-               struct ncplane *parent_plane,
-               pthread_mutex_t *world_mutex) {
+               struct ncplane *parent_plane_ptr,
+               pthread_mutex_t *world_mutex_ptr) {
     view->position = initial_position;
 
     const struct ncplane_options plane_options = {(parent_size.y - size.y) / 2,
@@ -29,8 +30,8 @@ void init_view(View *view,
 
     memcpy(&view->plane_options, &plane_options, sizeof(ncplane_options));
 
-    view->plane = ncplane_create(parent_plane, &view->plane_options);
-    view->parent_plane = parent_plane;
+    view->plane = ncplane_create(parent_plane_ptr, &view->plane_options);
+    view->parent_plane = parent_plane_ptr;
 
     uint64_t channels = 0;
     byte red;
@@ -44,7 +45,7 @@ void init_view(View *view,
     ncplane_set_base(view->plane, " ", 0, channels);
     ncplane_erase(view->plane);
 
-    view->world_mutex = world_mutex;
+    view->world_mutex_ptr = world_mutex_ptr;
 
 #ifdef COOL_EFFECTS
     view->perlin_seed = (float)rand();
@@ -76,7 +77,7 @@ void draw_world_on_view(View *view, World *world) {
 
     VectorU world_size = world->cell_matrix.size;
 
-    pthread_mutex_lock(view->world_mutex);
+    pthread_mutex_lock(view->world_mutex_ptr);
     for (int32_t row = origin_row; row < (int32_t)view->position.y + half_height; row++) {
         for (int32_t column = origin_column; column < (int32_t)view->position.x + half_width; column++) {
             if (row >= 0 && (uint32_t)row < world_size.y && column >= 0 && (uint32_t)column < world_size.x) {
@@ -95,17 +96,18 @@ void draw_world_on_view(View *view, World *world) {
                 float rotated_row = normalized_row * cos_angle - normalized_column * sin_angle;
                 float rotated_column = normalized_row * sin_angle + normalized_column * cos_angle;
 
-                Cell *outsize_cell =
+                Cell *outside_cell =
                     get_cell_ptr_xy_wrapped(&view->cell_matrix, (int32_t)rotated_row, (int32_t)rotated_column);
 
-                ncplane_putc_yx(view->plane, row - origin_row, column - origin_column, &outsize_cell->cell);
+                update_cell_character(outside_cell);
+                ncplane_putc_yx(view->plane, row - origin_row, column - origin_column, &outside_cell->cell);
 #else
                 ncplane_putc_yx(view->plane, row - origin_row, column - origin_column, &DEFAULT_CELL.cell);
 #endif
             }
         }
     }
-    pthread_mutex_unlock(view->world_mutex);
+    pthread_mutex_unlock(view->world_mutex_ptr);
 }
 
 #ifdef COOL_EFFECTS
@@ -121,11 +123,17 @@ void generate_effects(View *view, VectorU size) {
                                        (int)view->perlin_seed);
             Cell cell;
 
+            // TODO: This could be a cool visual, maybe add this later
+            utf8_char random_char = {inclusive_random(0xE2A180, 0xE2A1BF)};
+            random_char = (random_char & 0xFF) << 16 | (random_char & 0xFF00) | (random_char & 0xFF0000) >> 16;
+            utf8_char chars[1] = {random_char};
+
             init_cell(&cell,
-                      VIEW_EFFECTS_CHARACTER,
+                      chars,
                       VIEW_EFFECTS_CELL_ANIMATION_LENGTH,
                       fabsf(noise) * VIEW_MAX_OUTSIZE_COLOR,
-                      VOID);
+                      VOID,
+                      nullptr);
 
             set_cell_xy(&view->cell_matrix, row, column, cell);
         }
