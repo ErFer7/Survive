@@ -50,8 +50,8 @@ void start_gameplay(Gameplay *gameplay,
                     bool lock_view);
 void create_player(Gameplay *gameplay, Vector position);
 void create_enemy(Gameplay *gameplay, Vector position);
-void update_enemy(Gameplay *gameplay, Entity *enemy, bool flee);
-void update_entities_movement(Gameplay *gameplay);
+void update_enemy_behavior(Gameplay *gameplay, Entity *enemy, bool flee);
+void update_entities_status(Gameplay *gameplay);
 void handle_coin_pick(Gameplay *gameplay);
 void handle_powerup_pick(Gameplay *gameplay);
 void generate_enemy(Gameplay *gameplay);
@@ -126,13 +126,13 @@ static inline void update_player_powerup(Gameplay *gameplay) {
     }
 }
 
-static inline void update_player(Gameplay *gameplay, InputState *input_state) {
+static inline void update_player_behavior(Gameplay *gameplay, InputState *input_state) {
     handle_player_input(gameplay->player_ptr, input_state, gameplay->player_powerup_time > 0.0f);
     update_player_stamina(gameplay);
     update_player_powerup(gameplay);
 }
 
-static inline void update_enemies(Gameplay *gameplay) {
+static inline void update_enemies_behavior(Gameplay *gameplay) {
     EntityListIterator iterator;
     EntityListIterator *it = &iterator;
 
@@ -142,15 +142,15 @@ static inline void update_enemies(Gameplay *gameplay) {
     it = iterate_on_entity_list(it);
 
     while (it != nullptr) {
-        update_enemy(gameplay, it->entity, gameplay->player_powerup_time > 0.0f);
+        update_enemy_behavior(gameplay, it->entity, gameplay->player_powerup_time > 0.0f);
         it = iterate_on_entity_list(it);
     }
 }
 
 static inline void update_gameplay(Gameplay *gameplay, InputState *input_state) {
-    update_player(gameplay, input_state);
-    update_enemies(gameplay);
-    update_entities_movement(gameplay);
+    update_player_behavior(gameplay, input_state);
+    update_enemies_behavior(gameplay);
+    update_entities_status(gameplay);
 
     if (gameplay->player_ptr != nullptr && !gameplay->lock_view) {
         gameplay->view.position = gameplay->player_ptr->position;
@@ -158,7 +158,7 @@ static inline void update_gameplay(Gameplay *gameplay, InputState *input_state) 
 }
 
 // TODO: Uninline this
-static inline bool solve_collision(Gameplay *gameplay, Entity *entity, Cell *cell, Entity **killed_entity) {
+static inline bool solve_collision(Gameplay *gameplay, Entity *entity, Cell *cell, enum CellType *killed_type) {
     if (entity->cell_ptr->type == PLAYER) {
         switch (cell->type) {
             case COIN:
@@ -171,12 +171,12 @@ static inline bool solve_collision(Gameplay *gameplay, Entity *entity, Cell *cel
                 return true;
             case ENEMY:
                 if (gameplay->player_powerup_time > 0.0f) {
-                    *killed_entity = cell->entity_ptr;
-                    deactivate_entity(*killed_entity);  // Only needed for enemies
+                    *killed_type = ENEMY;
+                    deactivate_entity(cell->entity_ptr);  // Only needed for enemies
                     return true;
                 }
 
-                *killed_entity = entity;
+                *killed_type = PLAYER;
                 return false;
             default:
                 return false;
@@ -187,10 +187,10 @@ static inline bool solve_collision(Gameplay *gameplay, Entity *entity, Cell *cel
                 return true;
             case PLAYER:
                 if (gameplay->player_powerup_time > 0.0f) {
-                    *killed_entity = entity;
-                    deactivate_entity(*killed_entity);  // Only needed for enemies
+                    *killed_type = ENEMY;
+                    deactivate_entity(entity);  // Only needed for enemies
                 } else {
-                    *killed_entity = cell->entity_ptr;
+                    *killed_type = PLAYER;
                 }
 
                 return false;

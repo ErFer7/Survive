@@ -96,10 +96,11 @@ void draw_world_on_view(View *view, World *world) {
                 float rotated_row = normalized_row * cos_angle - normalized_column * sin_angle;
                 float rotated_column = normalized_row * sin_angle + normalized_column * cos_angle;
 
-                Cell *outsize_cell =
+                Cell *outside_cell =
                     get_cell_ptr_xy_wrapped(&view->cell_matrix, (int32_t)rotated_row, (int32_t)rotated_column);
 
-                ncplane_putc_yx(view->plane, row - origin_row, column - origin_column, &outsize_cell->cell);
+                update_cell_character(outside_cell);
+                ncplane_putc_yx(view->plane, row - origin_row, column - origin_column, &outside_cell->cell);
 #else
                 ncplane_putc_yx(view->plane, row - origin_row, column - origin_column, &DEFAULT_CELL.cell);
 #endif
@@ -124,8 +125,8 @@ void generate_effects(View *view, VectorU size) {
 
             // TODO: This could be a cool visual, maybe add this later
             utf8_char random_char = {inclusive_random(0xE2A180, 0xE2A1BF)};
-            utf8_char fixed_char = ((random_char & 0xFF) << 16) | (random_char & 0xFF00) | ((random_char & 0xFF0000) >> 16);
-            utf8_char chars[1] = {fixed_char};
+            random_char = (random_char & 0xFF) << 16 | (random_char & 0xFF00) | (random_char & 0xFF0000) >> 16;
+            utf8_char chars[1] = {random_char};
 
             init_cell(&cell,
                       chars,

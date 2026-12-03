@@ -57,11 +57,8 @@ static inline void move_entity(Entity *entity, Cell *new_cell_ptr, Vector new_po
     new_cell_ptr->entity_ptr = entity;
 }
 
-static inline void deactivate_entity(Entity *entity) {
-    // The entity will be completely stopped, the idea here is to just stop it for an iteration in the
-    // update_entity_movement() in order to delete it later. This will avoid the cost of a validity check for every
-    // entity :p
-    entity->movement_acumulator = -INFINITY;
-}
+static inline void deactivate_entity(Entity *entity) { entity->cell_ptr = nullptr; }
+
+static inline bool is_entity_active(Entity *entity) { return entity->cell_ptr != nullptr; }
 
 static inline void set_entity_color(Entity *entity, enum Color color) { set_cell_color(entity->cell_ptr, color); }

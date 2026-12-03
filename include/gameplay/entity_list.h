@@ -87,14 +87,22 @@ static inline Entity *allocate_entity(EntityList *entities) {
     return allocate_entity_on_block(block);
 }
 
+// Returns the entity that replaced the removed entity
 // TODO: Dealloc empty blocks
-static inline void remove_entity(EntityList *entities, EntityListReference reference) {
+static inline Entity *remove_entity(EntityList *entities, EntityListReference reference) {
+    Entity *replacement = nullptr;
+
     if (reference.block_index < reference.block->size - 1) {
         reference.block->entities[reference.block_index] = entities->tail->entities[entities->tail->size - 1];
+        replacement = &reference.block->entities[reference.block_index];
+        replacement->reference.block = reference.block;
+        replacement->reference.block_index = reference.block_index;
     }
 
     entities->tail->size--;
     entities->size--;
+
+    return replacement;
 }
 
 // TODO: Refactor these struct accesses

@@ -84,7 +84,11 @@ void create_enemy(Gameplay *gameplay, Vector position) {
     init_enemy_entity(entity, get_cell_ptr_vec(&gameplay->world.cell_matrix, position), position);
 }
 
-void update_enemy(Gameplay *gameplay, Entity *enemy, bool flee) {
+void update_enemy_behavior(Gameplay *gameplay, Entity *enemy, bool flee) {
+    if (!is_entity_active(enemy)) {
+        return;
+    }
+
     Vector target = gameplay->player_ptr->position;
     Vector position = enemy->position;
     bool has_free_path = true;
@@ -161,26 +165,35 @@ void update_enemy(Gameplay *gameplay, Entity *enemy, bool flee) {
 }
 
 // TODO: This will probably need a refactor
-void update_entities_movement(Gameplay *gameplay) {
+void update_entities_status(Gameplay *gameplay) {
     EntityListIterator iterator;
     EntityListIterator *it = &iterator;
 
     init_entity_list_iterator(it, &gameplay->entities);
 
-    Entity *killed_entity = nullptr;
-
-    // FIX: More than one enemy can die in a loop
     pthread_mutex_lock(&gameplay->world_mutex);
     while (it != nullptr) {
         Entity *entity = it->entity;
+
+        while (!is_entity_active(entity)) {
+            entity = remove_entity(&gameplay->entities, entity->reference);
+
+            if (entity == nullptr) {
+                // The last enemy was dead
+                pthread_mutex_unlock(&gameplay->world_mutex);
+                return;
+            }
+        }
+
         const float speed = entity->cell_ptr->type == PLAYER ? PLAYER_SPEED : ENEMY_SPEED;
 
         if (update_and_check_movement_accumulator(entity, speed)) {
+            enum CellType killed_type = VOID;
             Vector new_position = add_vector(entity->position, entity->direction);
             Cell *new_cell = get_cell_ptr_vec(&gameplay->world.cell_matrix, new_position);
-            bool can_move = solve_collision(gameplay, entity, new_cell, &killed_entity);
+            bool can_move = solve_collision(gameplay, entity, new_cell, &killed_type);
 
-            if (killed_entity == gameplay->player_ptr) {
+            if (killed_type == PLAYER) {
                 memcpy(gameplay->gameover_transition_ptr->enter_args, &gameplay->score, sizeof(uint32_t));
 
                 enum GameplayTransitionMode exit_transition_mode = GAMEOVER;
@@ -194,6 +207,9 @@ void update_entities_movement(Gameplay *gameplay) {
                 // If the player died we can just unlock and return, it's over
                 pthread_mutex_unlock(&gameplay->world_mutex);
                 return;
+            } else if (killed_type == ENEMY) {
+                gameplay->score += 10;
+                update_score_info(gameplay);
             }
 
             if (can_move) {
@@ -204,12 +220,6 @@ void update_entities_movement(Gameplay *gameplay) {
         }
 
         it = iterate_on_entity_list(it);
-    }
-
-    if (killed_entity != nullptr) {  // Only enemies can get here
-        remove_entity(&gameplay->entities, killed_entity->reference);
-        gameplay->score += 10;
-        update_score_info(gameplay);
     }
     pthread_mutex_unlock(&gameplay->world_mutex);
 }
