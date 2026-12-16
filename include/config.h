@@ -6,7 +6,7 @@
 #include "utils/vector.h"
 
 static const int64_t UPDATE_FREQUENCY = 120;
-static const int64_t RENDER_FREQUENCY = 60;
+static const int64_t RENDER_FREQUENCY = 120;
 
 static const enum Color DEFAULT_BACKGROUND = HYPER_DARK_GRAY;
 

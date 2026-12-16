@@ -16,7 +16,7 @@ static const Vector VIEW_SIZE_OFFSET = {-2, -2};
 static const float ANIMATION_SPEED = 8.0f;
 
 #ifdef COOL_EFFECTS
-static const float VIEW_EFFECTS_ANGLE_STEP = 0.001f;
+static const float VIEW_EFFECTS_ANGLE_STEP = 0.06f;
 static const float VIEW_PERLIN_NOISE_SCALE = 0.1f;
 static const float VIEW_PERLIN_NOISE_PERSISTENCE = 1.75f;
 static const int32_t VIEW_PERLIN_NOISE_OCTAVES = 5;

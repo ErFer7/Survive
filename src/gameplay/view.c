@@ -70,7 +70,7 @@ void draw_world_on_view(View *view, World *world) {
     int32_t origin_column = view->position.x - half_width;
 
 #ifdef COOL_EFFECTS
-    view->angle += VIEW_EFFECTS_ANGLE_STEP;
+    view->angle += VIEW_EFFECTS_ANGLE_STEP * (1.0f / (float)RENDER_FREQUENCY);
     float sin_angle = sinf(view->angle);
     float cos_angle = cosf(view->angle);
 #endif

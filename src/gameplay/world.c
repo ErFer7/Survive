@@ -53,6 +53,7 @@ void generate_terrain(World *world) {
     int32_t seed = rand();
     VectorU size = world->cell_matrix.size;
 
+// TODO: Check if we can kill these threads later
 #pragma omp parallel for collapse(2)
     for (uint32_t row = 0; row < size.y; row++) {
         for (uint32_t column = 0; column < size.x; column++) {
