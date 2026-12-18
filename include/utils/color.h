@@ -39,9 +39,9 @@ static inline void break_into_parts(enum Color color, byte *red, byte *green, by
 static inline enum Color merge_parts(byte red, byte green, byte blue) { return red << 16U | green << 8U | blue; }
 
 static inline enum Color grayscale_to_rgb(float scale) {
-    byte parts = (byte)(255.0f * scale);
+    byte part = (byte)(255.0f * scale);
 
-    return merge_parts(parts, parts, parts);
+    return merge_parts(part, part, part);
 }
 
 static inline enum Color gradient(float sample, enum Color start, enum Color end) {
